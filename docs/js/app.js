@@ -482,6 +482,12 @@ async function refreshAudioDevices() {
   ];
   const outOpts = [{ value: "", label: "System Default Output" }];
 
+  // Render built-in routing options immediately so dropdowns are never empty while devices enumerate.
+  if (inSel.options.length === 0) {
+    inSel.innerHTML = inOpts.map((o) => `<option value="${escapeAttr(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+    outSel.innerHTML = outOpts.map((o) => `<option value="${escapeAttr(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+  }
+
   if (navigator.mediaDevices?.enumerateDevices) {
     try {
       const devs = await navigator.mediaDevices.enumerateDevices();

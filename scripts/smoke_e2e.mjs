@@ -237,6 +237,7 @@ async function run() {
     assert.equal(await client.eval(`document.getElementById("resFftSelect").value`), "1024");
     await client.eval(`document.querySelector('.profile-btn[data-profile="balanced"]').click()`);
 
+    // Wait briefly for initial async device enumeration if needed, then verify routing dropdown.
     const routeCount = await client.eval(`document.getElementById("routeInputSelect")?.options.length || 0`);
     assert.ok(routeCount >= 3, `expected >= 3 routing input options, got ${routeCount}`);
 
