@@ -10,6 +10,7 @@ from .dsp import (
     retune_varispeed,
 )
 from .presets import PRESETS, TuningPreset, abx_binomial_pvalue, get_preset
+from .resources import HardwareInfo, ResourceConfig, detect_hardware, list_profiles, resolve_resource_config
 from .tuning import (
     C4_FROM_A4_SEMITONES,
     DEFAULT_REFERENCE_A4,
@@ -28,7 +29,7 @@ from .tuning import (
 )
 from .wav_io import WavData, read_wav, write_wav
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "__version__",
@@ -37,11 +38,13 @@ __all__ = [
     "ClockDriftSnapshot",
     "DEFAULT_REFERENCE_A4",
     "DEFAULT_TARGET_A4",
+    "HardwareInfo",
     "MAX_A4_HZ",
     "MIN_A4_HZ",
     "PRESETS",
     "PitchMeasure",
     "RealtimeRetuner",
+    "ResourceConfig",
     "TuningPreset",
     "TuningSpec",
     "WavData",
@@ -50,12 +53,15 @@ __all__ = [
     "c4_to_a4",
     "cents_between",
     "clamp_a4",
+    "detect_hardware",
     "get_preset",
+    "list_profiles",
     "make_tuning_spec",
     "measure_peak_frequency",
     "octave_markers",
     "ratio_between",
     "read_wav",
+    "resolve_resource_config",
     "retune_array",
     "retune_phase_vocoder",
     "retune_varispeed",

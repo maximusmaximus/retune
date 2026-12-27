@@ -2,9 +2,10 @@
 
 **Open-source, cross-platform audio retuner — 432 Hz or any A4/C4 pitch, tempo unchanged.**
 
-Live interactive Web Studio (zero install, zero uploads): **[maximusmaximus.github.io/retune](https://maximusmaximus.github.io/retune/)**
+Live interactive Web Studio & Downloads: **[maximusmaximus.github.io/retune](https://maximusmaximus.github.io/retune/)**
+Latest Releases (Windows, macOS, Linux, **Android APK**, Python wheel + SHA-256): **[GitHub Releases](https://github.com/maximusmaximus/retune/releases/latest)**
 
-`retune` is a clean-room MIT-licensed alternative inspired by system-wide 432 Hz retuning tools — built to work cleanly across **Windows, macOS, Linux (PipeWire/PulseAudio), and any modern browser** with zero email gates, transparent verified DSP math, and full automated tests.
+`retune` is a clean-room MIT-licensed alternative inspired by system-wide 432 Hz retuning tools — built for **Windows, macOS, Linux (PipeWire/PulseAudio), Android (APK), and any modern browser** with visual **IN → OUT routing**, dual IN/OUT frequency spectrum visualization, and scalable **CPU / GPU / memory** controls.
 
 ---
 
@@ -47,15 +48,17 @@ pip install -e ".[all]"       # Everything combined
 Common commands:
 
 ```bash
+retune app --profile studio                # Launch desktop studio with live OS routing & resource API
+retune resources                            # Detect CPU cores, RAM, GPU & recommended profile
 retune presets                              # List all 9 built-in tuning presets
 retune info --a4 432                        # Show ratio, cents, C4, and octave markers
 retune info --c4 256 --json                 # Scientific pitch in JSON
 retune retune-wav in.wav out.wav --a4 432   # Lossless 24-bit WAV retune (tempo unchanged)
-retune batch ./in_wavs ./out_wavs --a4 432  # Batch-retune a whole folder
+retune batch ./in_wavs ./out_wavs --a4 432 --workers 4  # Parallel batch retuning
 retune measure out.wav --expected-hz 432    # Verify output peak Hz and cents error
-retune tray --a4 432 --with-audio           # System-tray icon + global hotkeys
+retune tray --a4 432 --with-audio           # System-tray icon + global hotkeys + resource profiles
 retune doctor                               # Inspect your OS audio stack (non-destructive)
-retune serve --open                         # Run the interactive Web Studio locally
+retune serve --open                         # Run the interactive Web Studio + routing API locally
 ```
 
 ---
@@ -78,10 +81,16 @@ Hot-plugged USB/Bluetooth headphones follow automatically. Remove everything wit
 retune setup --os macos --a4 432
 # Build and run the live zero-driver CoreAudio Process Tap (excludes self PID, follows output changes):
 cd native/macos && swift build -c release
-.build/release/retune-tap --a4 432 --mode vocoder --self-test
-.build/release/retune-tap --a4 432 --mode vocoder
+.build/release/retune-tap --list-devices
+.build/release/retune-tap --a4 432 --profile studio --spectrum
 ```
 On macOS 12–14.1, install BlackHole 2ch (`brew install blackhole-2ch`) and run `retune live --a4 432`.
+
+### Android 10+ (Direct APK Download)
+Download **`retune-android.apk`** from the [GitHub Pages Download Center](https://maximusmaximus.github.io/retune/#downloads) or [GitHub Releases](https://github.com/maximusmaximus/retune/releases/latest/download/retune-android.apk).
+- Includes live ON/OFF dial, presets, **IN → OUT routing** (Speaker / Bluetooth / USB), **Test Tone / Mic / Android 10+ `AudioPlaybackCapture`**, **Overlay & Split IN/OUT FFT visualizer**, and **Eco / Balanced / Studio / Max** CPU/FFT/FPS resource controls.
+- Verified with JUnit DSP unit tests (`gradle testDebugUnitTest`) in CI.
+- Install directly on your phone or via `adb install -r retune-android.apk`.
 
 ### Windows 10/11 (zero-admin dynamic routing)
 ```powershell

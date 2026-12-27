@@ -39,18 +39,22 @@ class TestTray(unittest.TestCase):
 
             ctrl.set_a4(415.0)
             ctrl.set_enabled(True)
+            ctrl.set_profile("studio")
+            self.assertEqual(ctrl.snapshot().profile, "studio")
             ctrl.open_studio()
             self.assertEqual(len(opened), 1)
-            self.assertGreaterEqual(len(events), 5)
+            self.assertGreaterEqual(len(events), 6)
 
             persisted = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(persisted["a4_hz"], 415.0)
             self.assertTrue(persisted["enabled"])
+            self.assertEqual(persisted["profile"], "studio")
 
-            # Reloading into a new controller restores saved tuning.
+            # Reloading into a new controller restores saved tuning and resource profile.
             ctrl2 = TrayController(state_path=state_path)
             self.assertEqual(ctrl2.snapshot().a4_hz, 415.0)
             self.assertTrue(ctrl2.snapshot().enabled)
+            self.assertEqual(ctrl2.snapshot().profile, "studio")
 
     def test_hotkey_map_executes_actions(self) -> None:
         ctrl = TrayController(a4_hz=432.0, enabled=True)

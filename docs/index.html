@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Open-source live audio retuner for Windows, macOS, Linux, and the browser. Shift to 432 Hz or any A4/C4 pitch with tempo unchanged, lossless WAV export, FFT spectrum, and blind A/B/X test.">
+  <meta name="description" content="Open-source live audio retuner for Windows, macOS, Linux, Android (APK), and the browser. Routing controls, dual IN/OUT frequency visualizer, CPU/GPU resource scaling, lossless WAV export, and blind A/B/X test.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="retune — Open-Source 432 Hz &amp; Live Audio Retuner">
-  <meta property="og:description" content="Retune audio live on Windows, macOS, Linux, and right in your browser. Tempo unchanged, zero signup, MIT licensed.">
+  <meta property="og:description" content="Retune audio live on Windows, macOS, Linux, Android, and your browser. Tempo unchanged, dual IN/OUT spectrum, MIT licensed.">
   <meta property="og:image" content="./assets/og-card.svg">
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <title>retune — Open-Source 432 Hz &amp; Live Audio Retuner (Win · macOS · Linux · Web)</title>
+  <title>retune — Open-Source 432 Hz &amp; Live Audio Retuner (Win · macOS · Linux · Android · Web)</title>
   <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
@@ -22,13 +22,15 @@
           <circle cx="32" cy="32" r="2.8" fill="#f0b354"/>
         </svg>
         <span>retune</span>
-        <span class="badge">MIT · v1.0</span>
+        <span class="badge">MIT</span>
+        <span id="backendBadge" class="badge is-live" hidden>Desktop API Connected</span>
       </a>
       <nav class="topnav" aria-label="Primary">
         <a href="#studio">Studio</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#resources">Resources</a>
         <a href="#setup">Setup</a>
         <a href="#abx">A/B/X</a>
-        <a href="#compare">Compare</a>
         <a href="https://github.com/maximusmaximus/retune" rel="noopener">GitHub →</a>
       </nav>
     </div>
@@ -38,8 +40,8 @@
     <section class="hero">
       <h1>Retune any audio — <span>live, tempo unchanged.</span></h1>
       <p>
-        Free, open-source alternative to closed-source 432 Hz apps for <strong>Windows, macOS, Linux, and the browser</strong>.
-        No email gate, no kernel bloat, no re-installing when you plug in new Bluetooth headphones.
+        Open-source 432 Hz &amp; custom-pitch retuner for <strong>Windows, macOS, Linux, Android (APK), and the browser</strong> —
+        with visual <strong>IN → OUT routing</strong>, dual frequency spectrum analyzer, and scalable <strong>CPU / GPU / memory</strong> controls.
       </p>
     </section>
 
@@ -91,25 +93,31 @@
         <div class="spectrum-panel">
           <div class="spectrum-toolbar">
             <div class="toolbar-group">
+              <div class="seg" role="group" aria-label="Visualizer layout mode">
+                <button type="button" class="view-btn is-active" data-view="overlay">Overlay</button>
+                <button type="button" class="view-btn" data-view="split">Split IN/OUT</button>
+                <button type="button" class="view-btn" data-view="delta">Delta</button>
+              </div>
               <div class="seg" role="group" aria-label="Frequency axis scale">
                 <button type="button" id="scaleLogBtn" class="is-active">Log</button>
                 <button type="button" id="scaleLinBtn">Linear</button>
               </div>
               <div class="seg" role="group" aria-label="Octave marker note">
-                <button type="button" id="markerABtn" class="is-active">A markers</button>
-                <button type="button" id="markerCBtn">C markers</button>
+                <button type="button" id="markerABtn" class="is-active">A</button>
+                <button type="button" id="markerCBtn">C</button>
               </div>
               <button type="button" id="fullscreenBtn" class="icon-btn">Fullscreen</button>
             </div>
             <div class="toolbar-group">
-              <span class="telemetry-pill"><strong id="specBadge">A4 = 432 Hz</strong></span>
-              <span id="peakReadout" class="telemetry-pill">Peak — Hz</span>
+              <span class="telemetry-pill is-in"><strong id="inPeakReadout">IN — Hz</strong></span>
+              <span class="telemetry-pill"><strong id="outPeakReadout">OUT — Hz</strong></span>
               <span id="deltaReadout" class="telemetry-pill">Δ —</span>
+              <span class="telemetry-pill" hidden><strong id="specBadge">A4 = 432 Hz</strong></span>
             </div>
           </div>
 
           <div class="spectrum-shell">
-            <canvas id="spectrumCanvas" aria-label="Live FFT audio spectrum with tuning markers"></canvas>
+            <canvas id="spectrumCanvas" aria-label="Live dual IN and OUT FFT frequency spectrum analyzer"></canvas>
           </div>
 
           <div class="kbd-list" aria-label="Keyboard shortcuts">
@@ -120,6 +128,42 @@
             <span><kbd>L</kbd> Log/Linear</span>
             <span><kbd>F</kbd> Fullscreen</span>
             <span>Double-click Hz to type</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Signal Routing Controls (IN -> ENGINE -> OUT) -->
+      <div class="routing-bar" aria-label="Audio signal routing controls">
+        <div class="route-node is-in">
+          <div class="route-head">
+            <span>● Input (going in)</span>
+            <span id="routeInState">Idle — pick a source</span>
+          </div>
+          <select id="routeInputSelect" aria-label="Select audio input source or device"></select>
+          <div class="meter-row">
+            <div class="meter-track"><div id="meterInBar" class="meter-fill in"></div></div>
+            <span id="meterInDb" class="meter-db">— dB</span>
+          </div>
+        </div>
+
+        <div class="route-arrow" aria-hidden="true">→</div>
+
+        <div class="route-engine">
+          <strong id="routeEnginePill">A4=432 Hz</strong>
+          <span id="routeEngineMeta">vocoder · FFT 4096 · balanced</span>
+        </div>
+
+        <div class="route-arrow" aria-hidden="true">→</div>
+
+        <div class="route-node is-out">
+          <div class="route-head">
+            <span>● Output (going out)</span>
+            <span id="routeOutState">System Default Output</span>
+          </div>
+          <select id="routeOutputSelect" aria-label="Select audio output device or sink"></select>
+          <div class="meter-row">
+            <div class="meter-track"><div id="meterOutBar" class="meter-fill out"></div></div>
+            <span id="meterOutDb" class="meter-db">— dB</span>
           </div>
         </div>
       </div>
@@ -138,7 +182,8 @@
           <label class="btn" for="fileInput" style="cursor:pointer;">📁 Open Audio File</label>
           <input id="fileInput" type="file" accept="audio/*" hidden>
 
-          <button type="button" id="captureBtn" class="btn">🖥 Capture Tab / System Audio</button>
+          <button type="button" id="captureBtn" class="btn">🖥 Capture Tab Audio</button>
+          <button type="button" id="routeRefreshBtn" class="btn">↻ Refresh Devices</button>
           <button type="button" id="stopBtn" class="btn" disabled>■ Stop</button>
         </div>
 
@@ -168,8 +213,8 @@
           <span class="setting-hint">Retains peak levels across frames so harmonic shifts are easy to spot.</span>
         </div>
         <div class="setting-item">
-          <label><input type="checkbox" id="ghostToggle" checked> Show original dry overlay (cyan)</label>
-          <span class="setting-hint">Compare original input spectrum against the retuned amber curve live.</span>
+          <label><input type="checkbox" id="ghostToggle" checked> Show original IN overlay (cyan)</label>
+          <span class="setting-hint">Compare original IN spectrum against the retuned OUT amber curve live.</span>
         </div>
         <div class="setting-item">
           <label for="crossfadeRange">Bypass crossfade: <strong id="crossfadeLabel">20 ms</strong></label>
@@ -194,65 +239,169 @@
       </div>
     </section>
 
+    <!-- Download Center (including Android APK) -->
+    <section id="downloads" class="section">
+      <h2>Download for every platform</h2>
+      <p class="section-sub">
+        Free direct downloads straight from GitHub Releases — no email signup, no installer adware, SHA-256 verified.
+        <span id="releaseTagLabel" class="badge">Latest release</span>
+      </p>
+      <div class="dl-grid">
+        <div class="dl-card is-featured">
+          <div class="dl-title"><span>Android (APK)</span><span class="dl-size">APK</span></div>
+          <div class="dl-meta">Native Kotlin app for Android 10+: live ON/OFF dial, IN/OUT routing, AudioPlaybackCapture, dual FFT visualizer &amp; resource profiles.</div>
+          <a class="btn primary" data-asset="retune-android.apk" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-android.apk">⬇ Download APK</a>
+        </div>
+        <div class="dl-card">
+          <div class="dl-title"><span>Windows 10/11</span><span class="dl-size">ZIP</span></div>
+          <div class="dl-meta">Zero-admin dynamic routing, tray icon + global hotkeys, local Web Studio with <code>retune app</code> &amp; PowerShell bootstrapper.</div>
+          <a class="btn" data-asset="retune-windows-x64.zip" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-windows-x64.zip">⬇ Windows x64</a>
+        </div>
+        <div class="dl-card">
+          <div class="dl-title"><span>macOS 14.2+</span><span class="dl-size">TAR.GZ</span></div>
+          <div class="dl-meta">Includes compiled native <code>retune-tap</code> CoreAudio Process Tap binary (zero virtual driver) + <code>Info.plist</code> + Web Studio.</div>
+          <a class="btn" data-asset="retune-macos-arm64.tar.gz" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-macos-arm64.tar.gz">⬇ macOS ARM64</a>
+        </div>
+        <div class="dl-card">
+          <div class="dl-title"><span>Linux</span><span class="dl-size">TAR.GZ</span></div>
+          <div class="dl-meta">Reversible user-space PipeWire <code>filter-chain</code> installer (no root), CLI, tray app &amp; local Web Studio.</div>
+          <a class="btn" data-asset="retune-linux-x64.tar.gz" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-linux-x64.tar.gz">⬇ Linux x64</a>
+        </div>
+        <div class="dl-card">
+          <div class="dl-title"><span>Python CLI / Checksums</span><span class="dl-size">WHL</span></div>
+          <div class="dl-meta">Cross-platform Python package (<code>retune-audio</code>) plus SHA-256 verification file for every release asset.</div>
+          <a class="btn" data-asset="SHA256SUMS.txt" href="https://github.com/maximusmaximus/retune/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- System Resource Allocation (CPU + GPU + Memory) -->
+    <section id="resources" class="section">
+      <h2>System resources (CPU, GPU &amp; memory)</h2>
+      <p class="section-sub">
+        Give <code>retune</code> only what your machine can spare — or scale it up for deeper bass FFT resolution, lower latency, parallel batch threads, and 120 FPS GPU rendering.
+        Detected: <strong id="hwSummaryLine">Probing…</strong>
+      </p>
+      <div class="card">
+        <div class="profile-row" role="group" aria-label="Resource performance profiles">
+          <button type="button" class="profile-btn" data-profile="eco">Eco (Battery)</button>
+          <button type="button" class="profile-btn is-active" data-profile="balanced">Balanced</button>
+          <button type="button" class="profile-btn" data-profile="studio">Studio (High Precision)</button>
+          <button type="button" class="profile-btn" data-profile="max">Max (Workstation / GPU)</button>
+        </div>
+        <div class="resource-grid">
+          <div class="resource-item">
+            <label for="resFftSelect">FFT Resolution (bass precision)</label>
+            <select id="resFftSelect">
+              <option value="1024">1024 pts (lowest CPU)</option>
+              <option value="2048">2048 pts (fast live)</option>
+              <option value="4096">4096 pts (balanced)</option>
+              <option value="8192">8192 pts (studio sub-bass)</option>
+              <option value="16384">16384 pts (max detail)</option>
+            </select>
+          </div>
+          <div class="resource-item">
+            <label for="resBufferSelect">Audio Buffer (latency vs stability)</label>
+            <select id="resBufferSelect">
+              <option value="256">256 frames (~5 ms)</option>
+              <option value="512">512 frames (~11 ms)</option>
+              <option value="1024">1024 frames (~21 ms)</option>
+              <option value="2048">2048 frames (~43 ms)</option>
+              <option value="4096">4096 frames (~85 ms)</option>
+            </select>
+          </div>
+          <div class="resource-item">
+            <label for="resWorkersRange">CPU Threads: <strong id="resWorkersLabel">2 threads</strong></label>
+            <input id="resWorkersRange" type="range" min="1" max="16" value="2">
+          </div>
+          <div class="resource-item">
+            <label for="resGpuSelect">Renderer &amp; GPU Memory Mode</label>
+            <select id="resGpuSelect">
+              <option value="auto">Auto (GPU if available)</option>
+              <option value="webgl">GPU High-Detail</option>
+              <option value="cpu">Canvas 2D (CPU safe)</option>
+            </select>
+          </div>
+          <div class="resource-item">
+            <label for="resFpsSelect">Visualizer Refresh Cap</label>
+            <select id="resFpsSelect">
+              <option value="30">30 FPS (battery saver)</option>
+              <option value="60">60 FPS (smooth)</option>
+              <option value="120">120 FPS (high-refresh GPU)</option>
+            </select>
+          </div>
+          <div class="resource-item">
+            <label for="resDprSelect">HiDPI Pixel Ratio &amp; Memory</label>
+            <select id="resDprSelect">
+              <option value="1">1.0x (low VRAM / RAM)</option>
+              <option value="1.5">1.5x (balanced)</option>
+              <option value="2">2.0x (retina crisp)</option>
+            </select>
+            <span id="resMemoryLabel" class="setting-hint">128 MB budget</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Cross-Platform Setup -->
     <section id="setup" class="section">
-      <h2>System-wide setup: Windows, macOS &amp; Linux</h2>
+      <h2>System-wide setup: Windows, macOS, Linux &amp; Android</h2>
       <p class="section-sub">
-        Install the lightweight CLI once, inspect your audio stack with <code>retune doctor</code>, and generate
-        <strong>100% reversible user-space configs</strong> — no email gates, no admin restarts, and clean uninstall.
+        Run <code>retune app</code> for the local desktop studio with live OS routing &amp; hardware telemetry, or install reversible user-space configs with <code>retune setup</code>.
       </p>
 
       <div class="card">
         <div class="os-tabs" role="tablist" aria-label="Operating system setup guides">
-          <button type="button" class="os-tab is-active" data-os="windows" role="tab" aria-selected="true">Windows 10/11</button>
-          <button type="button" class="os-tab" data-os="macos" role="tab" aria-selected="false">macOS 14.2+ / Intel &amp; Apple Silicon</button>
-          <button type="button" class="os-tab" data-os="linux" role="tab" aria-selected="false">Linux (PipeWire / PulseAudio)</button>
+          <button type="button" class="os-tab is-active" data-os="windows" role="tab" aria-selected="true">Windows</button>
+          <button type="button" class="os-tab" data-os="macos" role="tab" aria-selected="false">macOS 14.2+</button>
+          <button type="button" class="os-tab" data-os="linux" role="tab" aria-selected="false">Linux (PipeWire)</button>
+          <button type="button" class="os-tab" data-os="android" role="tab" aria-selected="false">Android (APK)</button>
         </div>
 
         <div class="os-panel" data-os="windows" role="tabpanel">
-          <p><strong>Zero-admin dynamic routing</strong> — unlike kernel APO installers, adding new USB or Bluetooth speakers later requires <strong>no reinstall</strong> and never restarts Windows Audio.</p>
+          <p><strong>Zero-admin dynamic routing</strong> — follows new USB &amp; Bluetooth speakers with zero reinstall.</p>
           <div class="code-block">
             <button type="button" class="copy-btn">Copy</button>
             <pre><code>git clone https://github.com/maximusmaximus/retune.git
 cd retune
 .\scripts\build_windows.ps1 -IncludeLive
-retune setup --os windows --a4 432</code></pre>
+retune app --profile studio</code></pre>
           </div>
-          <p class="setting-hint">
-            Tip: Install optional loopback cable (<code>winget install VB-Audio.Cable</code>), set <em>CABLE Input</em> as Windows default output, then run <code>retune live --input-device "CABLE Output" --a4 432</code>.
-            For instant browser/tab retuning with zero driver install, just click <strong>Capture Tab / System Audio</strong> above. ASIO and WASAPI Exclusive Mode apps bypass Windows shared audio.
-          </p>
+          <p class="setting-hint">For system-wide routing without restarting Windows Audio: install optional <code>VB-Audio.Cable</code>, set <em>CABLE Input</em> as default output, and run <code>retune live --input-device "CABLE Output" --a4 432 --profile balanced</code>. Launch tray + hotkeys via <code>retune tray --with-audio</code>.</p>
         </div>
 
         <div class="os-panel" data-os="macos" role="tabpanel" hidden>
-          <p><strong>macOS 14.2+ CoreAudio Process Tap companion</strong> (zero virtual driver) plus <strong>BlackHole 2ch</strong> support for older macOS releases.</p>
+          <p><strong>Zero-driver CoreAudio Process Tap</strong> with automatic output-device switching, live IN/OUT spectrum telemetry, and resource profiles.</p>
           <div class="code-block">
             <button type="button" class="copy-btn">Copy</button>
-            <pre><code>pip install "retune-audio[live] @ git+https://github.com/maximusmaximus/retune.git"
-retune doctor
-retune setup --os macos --a4 432
-# Optional native Swift companion scaffold (macOS 14.2+):
-cd native/macos &amp;&amp; swift build -c release</code></pre>
+            <pre><code>cd native/macos &amp;&amp; swift build -c release
+.build/release/retune-tap --list-devices
+.build/release/retune-tap --a4 432 --profile studio --spectrum</code></pre>
           </div>
-          <p class="setting-hint">
-            Allow <em>System Audio Recording</em> when macOS asks. On macOS 12–14.1, run <code>brew install blackhole-2ch</code> and stream with <code>retune live --a4 432</code>.
-            Cleanly remove the LaunchAgent anytime with <code>retune uninstall</code>.
-          </p>
+          <p class="setting-hint">Allow <em>System Audio Recording</em> when prompted. On macOS 12–14.1, use BlackHole 2ch with <code>retune live --a4 432</code>.</p>
         </div>
 
         <div class="os-panel" data-os="linux" role="tabpanel" hidden>
-          <p><strong>First-class PipeWire support</strong> — creates a user-space <code>filter-chain</code> virtual sink in <code>~/.config/pipewire/pipewire.conf.d/</code>. Zero <code>sudo</code> required for setup, and hot-plugged USB/Bluetooth headphones follow automatically.</p>
+          <p><strong>First-class PipeWire</strong> — user-space virtual sink in <code>~/.config/pipewire/pipewire.conf.d/</code> (no root needed).</p>
           <div class="code-block">
             <button type="button" class="copy-btn">Copy</button>
-            <pre><code>sudo apt install rubberband-ladspa   # or: dnf install rubberband-ladspa / pacman -S rubberband
-pip install "retune-audio @ git+https://github.com/maximusmaximus/retune.git"
+            <pre><code>sudo apt install rubberband-ladspa
+pip install "retune-audio[all] @ git+https://github.com/maximusmaximus/retune.git"
 retune setup --os linux --a4 432
 systemctl --user restart pipewire wireplumber
 pactl set-default-sink effect_input.retune</code></pre>
           </div>
-          <p class="setting-hint">
-            Switch off instantly by choosing your hardware output sink in sound settings, or remove every generated file with <code>retune uninstall</code>.
-          </p>
+          <p class="setting-hint">Check CPU/RAM/GPU recommendations with <code>retune resources</code>, batch-process folders in parallel with <code>retune batch --workers 8</code>, or remove cleanly with <code>retune uninstall</code>.</p>
+        </div>
+
+        <div class="os-panel" data-os="android" role="tabpanel" hidden>
+          <p><strong>Install <code>retune-android.apk</code> on Android 10+</strong> (enable <em>Install unknown apps</em> for your browser once):</p>
+          <div class="code-block">
+            <button type="button" class="copy-btn">Copy</button>
+            <pre><code># Or install over USB with adb:
+adb install -r retune-android.apk</code></pre>
+          </div>
+          <p class="setting-hint">Supports built-in test tone/chord, Microphone input, and Android 10+ <em>AudioPlaybackCapture</em> (captures apps that allow playback capture, such as media players &amp; browsers). Includes live dual IN/OUT FFT spectrum and Eco/Balanced/Studio/Max resource profiles.</p>
         </div>
       </div>
     </section>
@@ -261,8 +410,7 @@ pactl set-default-sink effect_input.retune</code></pre>
     <section id="abx" class="section">
       <h2>Blind A/B/X listening test</h2>
       <p class="section-sub">
-        Don't guess whether you hear 432 Hz vs 440 Hz — test it statistically. Audition <strong>A</strong> (440 Hz),
-        <strong>B</strong> (<span id="abxTargetLabel">A4 = 432 Hz</span>), and hidden <strong>X</strong>, then score your ear with an exact binomial p-value.
+        Test whether your ears reliably distinguish <strong>A</strong> (440 Hz) vs <strong>B</strong> (<span id="abxTargetLabel">A4 = 432 Hz</span>) with an exact binomial p-value.
       </p>
       <div class="card">
         <div class="abx-grid">
@@ -280,28 +428,16 @@ pactl set-default-sink effect_input.retune</code></pre>
             <p id="abxVerdict" class="setting-hint" style="margin:0;"></p>
           </div>
           <div class="abx-stats">
-            <div class="stat-box">
-              <div class="stat-label">Score</div>
-              <div id="abxScore" class="stat-value">0 / 0</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Streak</div>
-              <div id="abxStreak" class="stat-value">0</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Accuracy</div>
-              <div id="abxAccuracy" class="stat-value">—</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">p-value</div>
-              <div id="abxPValue" class="stat-value">—</div>
-            </div>
+            <div class="stat-box"><div class="stat-label">Score</div><div id="abxScore" class="stat-value">0 / 0</div></div>
+            <div class="stat-box"><div class="stat-label">Streak</div><div id="abxStreak" class="stat-value">0</div></div>
+            <div class="stat-box"><div class="stat-label">Accuracy</div><div id="abxAccuracy" class="stat-value">—</div></div>
+            <div class="stat-box"><div class="stat-label">p-value</div><div id="abxPValue" class="stat-value">—</div></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Comparison & Features -->
+    <!-- Comparison -->
     <section id="compare" class="section">
       <h2>How retune improves on closed-source 432 Hz apps</h2>
       <div class="card table-wrap">
@@ -314,76 +450,22 @@ pactl set-default-sink effect_input.retune</code></pre>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>Platforms</td>
-              <td>Windows &amp; macOS only (no Linux)</td>
-              <td><strong>Windows, macOS, Linux (PipeWire/PulseAudio) &amp; Browser</strong></td>
-            </tr>
-            <tr>
-              <td>Download &amp; Privacy</td>
-              <td>Email signup form, closed binary</td>
-              <td><strong>Zero email, zero telemetry, readable MIT source</strong></td>
-            </tr>
-            <tr>
-              <td>New USB / Bluetooth speakers</td>
-              <td>Windows requires re-running installer after adding outputs</td>
-              <td><strong>Dynamic sink/device following — zero reinstall</strong></td>
-            </tr>
-            <tr>
-              <td>Accuracy &amp; Tempo</td>
-              <td>±0.2 cents within ±2 semitones (unverifiable)</td>
-              <td><strong>Verified &lt; 0.01¢ (max 0.0005¢, 41 Hz–4 kHz)</strong> in automated tests, tempo unchanged</td>
-            </tr>
-            <tr>
-              <td>Clock Drift Compensation</td>
-              <td>Built-in DAC clock ppm correction</td>
-              <td><strong>EWMA ppm drift estimator</strong> with outlier rejection &amp; manual override</td>
-            </tr>
-            <tr>
-              <td>Presets &amp; Modes</td>
-              <td>Starts at 432 Hz, fixed engine</td>
-              <td><strong>9 curated presets</strong> (432, 415, 430, 435, 442, C4=256, 528, 466) + Vocoder / Grain / Varispeed</td>
-            </tr>
-            <tr>
-              <td>Web Demo &amp; File Export</td>
-              <td>None</td>
-              <td><strong>Live Web Studio, local file playback, tab capture &amp; 16/24-bit WAV export</strong></td>
-            </tr>
-            <tr>
-              <td>Ear Verification</td>
-              <td>No listening test</td>
-              <td><strong>Built-in Blind A/B/X test</strong> with exact binomial p-value</td>
-            </tr>
-            <tr>
-              <td>Automation &amp; Batch</td>
-              <td>GUI only</td>
-              <td><strong>Full CLI</strong> (<code>retune-wav</code>, <code>batch</code>, <code>measure</code>, <code>doctor</code>, <code>--json</code>)</td>
-            </tr>
+            <tr><td>Platforms</td><td>Windows &amp; macOS only</td><td><strong>Windows, macOS, Linux, Android (APK) &amp; Browser</strong></td></tr>
+            <tr><td>Routing Visibility</td><td>Output dropdown only</td><td><strong>Visual IN → Engine → OUT routing with dual dB meters</strong></td></tr>
+            <tr><td>Frequency Visualizer</td><td>Single output trace</td><td><strong>Overlay, Split IN/OUT &amp; Delta views + dual peak Hz</strong></td></tr>
+            <tr><td>Resource Scaling</td><td>Fixed CPU/FFT settings</td><td><strong>Eco / Balanced / Studio / Max + CPU threads, FFT, buffer &amp; GPU/FPS controls</strong></td></tr>
+            <tr><td>Downloads &amp; Privacy</td><td>Email wall, closed binary</td><td><strong>Direct GitHub Releases + APK + SHA-256, zero telemetry</strong></td></tr>
+            <tr><td>Accuracy &amp; Tempo</td><td>±0.2¢ claimed (unverifiable)</td><td><strong>Verified max 0.0005¢ (41 Hz–4 kHz) in CI, tempo unchanged</strong></td></tr>
           </tbody>
         </table>
-      </div>
-
-      <div class="grid-3" style="margin-top:16px;">
-        <div class="card feature-card">
-          <h3>Exact phase-vocoder math</h3>
-          <p>Tracks integer-step instantaneous frequency per STFT frame and applies Laroche-Dolson identity phase-locking before cubic Hermite resampling — zero integer-hop pitch bias.</p>
-        </div>
-        <div class="card feature-card">
-          <h3>Offline batch CLI (no ffmpeg)</h3>
-          <p>Built-in pure-Python/NumPy RIFF/WAVE reader &amp; writer handles 8/16/24/32-bit PCM and 32-bit float out of the box, with <code>measure</code> to verify output pitch in cents.</p>
-        </div>
-        <div class="card feature-card">
-          <h3>Cross-platform CI tested</h3>
-          <p>Every commit runs Python DSP &amp; CLI E2E tests, Node 24 JS engine tests, and a real headless browser smoke test across Windows, macOS, and Linux.</p>
-        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <span><strong>retune</strong> · MIT License · Open-source clean-room implementation inspired by system-wide 432 Hz retuning.</span>
-      <span><a href="https://github.com/maximusmaximus/retune" rel="noopener">Source on GitHub</a> · Zero cookies · Zero tracking</span>
+      <span><strong>retune</strong> · MIT License · Clean-room open-source implementation.</span>
+      <span><a href="https://github.com/maximusmaximus/retune" rel="noopener">GitHub</a> · <a href="https://github.com/maximusmaximus/retune/releases/latest" rel="noopener">Releases</a> · Zero tracking</span>
     </div>
   </footer>
 

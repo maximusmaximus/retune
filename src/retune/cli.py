@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import functools
-import http.server
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import sys
@@ -17,6 +16,8 @@ from .dsp import measure_peak_frequency, retune_array
 from .live import list_audio_devices, run_live_stream
 from .platform import detect_os, run_doctor, run_setup, run_uninstall
 from .presets import PRESETS, get_preset
+from .resources import PROFILES, detect_hardware, list_profiles, resolve_resource_config
+from .server import start_app_server
 from .tray import run_tray_app
 from .tuning import cents_between, format_cents, format_hz, make_tuning_spec, octave_markers
 from .wav_io import read_wav, write_wav
@@ -148,23 +149,45 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     if not files:
         print(f"No .wav files found in {in_dir}", file=sys.stderr)
         return 1
-    results = []
-    for src in files:
+    res = resolve_resource_config(args.profile, fft_size=args.fft_size, worker_threads=args.workers)
+
+    def _process_one(src: Path) -> dict:
         wav = read_wav(src)
         processed = retune_array(
             wav.samples,
             spec.ratio,
             mode=args.mode,
-            fft_size=args.fft_size,
+            fft_size=res.fft_size,
             phase_lock=not args.no_phase_lock,
         )
         dst = out_dir / f"{src.stem}_{format_hz(spec.target_a4_hz)}hz.wav"
         write_wav(dst, processed, wav.sample_rate, bit_depth=args.bit_depth)
-        results.append({"input": str(src), "output": str(dst), "frames": int(processed.shape[0])})
+        return {"input": str(src), "output": str(dst), "frames": int(processed.shape[0])}
+
+    if res.worker_threads > 1 and len(files) > 1:
+        with ThreadPoolExecutor(max_workers=res.worker_threads) as pool:
+            results = list(pool.map(_process_one, files))
+    else:
+        results = [_process_one(src) for src in files]
+
     if args.json:
-        print(json.dumps({"target_a4_hz": spec.target_a4_hz, "files": results}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "target_a4_hz": spec.target_a4_hz,
+                    "profile": res.profile,
+                    "workers": res.worker_threads,
+                    "fft_size": res.fft_size,
+                    "files": results,
+                },
+                indent=2,
+            )
+        )
         return 0
-    print(f"Batch retuned {len(results)} WAV file(s) to {out_dir} (A4={format_hz(spec.target_a4_hz)} Hz)")
+    print(
+        f"Batch retuned {len(results)} WAV file(s) to {out_dir} "
+        f"(A4={format_hz(spec.target_a4_hz)} Hz, profile={res.profile}, workers={res.worker_threads})"
+    )
     return 0
 
 
@@ -195,7 +218,31 @@ def _cmd_live(args: argparse.Namespace) -> int:
         channels=args.channels,
         fft_size=args.fft_size,
         clock_ppm=args.clock_ppm,
+        profile=args.profile,
     )
+
+
+def _cmd_resources(args: argparse.Namespace) -> int:
+    hw = detect_hardware(probe_gpu=True)
+    active = resolve_resource_config(args.profile or hw.recommended_profile, cpu_cores=hw.cpu_cores)
+    payload = {
+        "hardware": hw.to_dict(),
+        "active_profile": active.to_dict(),
+        "profiles": list_profiles(),
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2))
+        return 0
+    ram_txt = f"{hw.ram_mb:,} MB" if hw.ram_mb else "unknown"
+    vram_txt = f" ({hw.gpu_vram_mb:,} MB VRAM)" if hw.gpu_vram_mb else ""
+    print(f"CPU cores: {hw.cpu_cores} | RAM: {ram_txt} | GPU: {hw.gpu_name}{vram_txt}")
+    print(f"Recommended profile: {hw.recommended_profile}")
+    print(
+        f"Active [{active.profile}]: FFT={active.fft_size}, block={active.block_size}, "
+        f"workers={active.worker_threads}, mem={active.memory_budget_mb} MB, "
+        f"renderer={active.gpu_mode} ({active.spectrum_fps} fps)"
+    )
+    return 0
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
@@ -277,10 +324,13 @@ def _cmd_tray(args: argparse.Namespace) -> int:
 
 def _cmd_serve(args: argparse.Namespace) -> int:
     docs = _find_docs_dir()
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(docs))
-    server = http.server.ThreadingHTTPServer((args.host, args.port), handler)
-    url = f"http://{args.host}:{server.server_address[1]}/"
-    print(f"Serving retune Web Studio at {url} (Ctrl+C to stop)")
+    server, url, _ = start_app_server(
+        docs,
+        host=args.host,
+        port=args.port,
+        profile=args.profile,
+    )
+    print(f"Serving retune Desktop Web Studio + Routing API at {url} (Ctrl+C to stop)")
     if args.open:
         webbrowser.open(url)
     try:
@@ -342,7 +392,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_batch.add_argument("output_dir")
     _add_tuning_args(p_batch)
     p_batch.add_argument("--mode", choices=("phase-vocoder", "varispeed"), default="phase-vocoder")
-    p_batch.add_argument("--fft-size", type=int, default=8192)
+    p_batch.add_argument("--profile", choices=tuple(PROFILES.keys()), default="balanced")
+    p_batch.add_argument("--workers", type=int, default=None, help="CPU worker threads for parallel batch processing")
+    p_batch.add_argument("--fft-size", type=int, default=None)
     p_batch.add_argument("--no-phase-lock", action="store_true")
     p_batch.add_argument("--bit-depth", type=int, choices=(16, 24, 32), default=24)
     p_batch.add_argument("--json", action="store_true")
@@ -352,14 +404,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_devs.add_argument("--json", action="store_true")
     p_devs.set_defaults(func=_cmd_devices)
 
+    p_res = sub.add_parser("resources", help="Inspect detected CPU/RAM/GPU and recommended resource profile.")
+    p_res.add_argument("--profile", choices=tuple(PROFILES.keys()), default=None)
+    p_res.add_argument("--json", action="store_true")
+    p_res.set_defaults(func=_cmd_resources)
+
     p_live = sub.add_parser("live", help="Run real-time duplex audio retuning.")
     _add_tuning_args(p_live)
     p_live.add_argument("--input-device", default=None)
     p_live.add_argument("--output-device", default=None)
     p_live.add_argument("--sample-rate", type=float, default=48000.0)
-    p_live.add_argument("--block-size", type=int, default=1024)
+    p_live.add_argument("--profile", choices=tuple(PROFILES.keys()), default="balanced")
+    p_live.add_argument("--block-size", type=int, default=None)
     p_live.add_argument("--channels", type=int, default=2)
-    p_live.add_argument("--fft-size", type=int, default=2048)
+    p_live.add_argument("--fft-size", type=int, default=None)
     p_live.set_defaults(func=_cmd_live)
 
     p_doc = sub.add_parser("doctor", help="Inspect OS audio stack and print actionable setup advice.")
@@ -387,11 +445,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_tray.add_argument("--with-audio", action="store_true", help="Start live sounddevice stream alongside tray icon")
     p_tray.set_defaults(func=_cmd_tray)
 
-    p_serve = sub.add_parser("serve", help="Run the interactive local Web Studio (docs/).")
+    p_serve = sub.add_parser("serve", help="Run the interactive local Web Studio with routing & resource APIs.")
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=4320)
+    p_serve.add_argument("--profile", choices=tuple(PROFILES.keys()), default="balanced")
     p_serve.add_argument("--open", action="store_true")
     p_serve.set_defaults(func=_cmd_serve)
+
+    p_app = sub.add_parser("app", help="Alias for 'serve --open': launch desktop studio window with live API.")
+    p_app.add_argument("--host", default="127.0.0.1")
+    p_app.add_argument("--port", type=int, default=4320)
+    p_app.add_argument("--profile", choices=tuple(PROFILES.keys()), default="balanced")
+    p_app.set_defaults(func=lambda a: _cmd_serve(argparse.Namespace(host=a.host, port=a.port, profile=a.profile, open=True)))
 
     return parser
 

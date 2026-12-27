@@ -19,6 +19,7 @@ from typing import Any, Callable, Dict, Optional
 
 from .platform import default_state_dir
 from .presets import PRESETS
+from .resources import PROFILES
 from .tuning import clamp_a4, format_cents, format_hz, make_tuning_spec
 
 DEFAULT_HOTKEY_TOGGLE = "<ctrl>+<alt>+r"
@@ -30,6 +31,7 @@ DEFAULT_HOTKEY_DOWN = "<ctrl>+<alt>+<down>"
 class TrayState:
     a4_hz: float = 432.0
     enabled: bool = True
+    profile: str = "balanced"
     hotkey_toggle: str = DEFAULT_HOTKEY_TOGGLE
     hotkey_up: str = DEFAULT_HOTKEY_UP
     hotkey_down: str = DEFAULT_HOTKEY_DOWN
@@ -65,6 +67,8 @@ class TrayController:
                 self.state.a4_hz = clamp_a4(float(data["a4_hz"]))
             if isinstance(data.get("enabled"), bool):
                 self.state.enabled = data["enabled"]
+            if data.get("profile") in PROFILES:
+                self.state.profile = data["profile"]
         except Exception:
             pass
 
@@ -74,7 +78,11 @@ class TrayController:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.state_path.with_suffix(".tmp")
         tmp.write_text(
-            json.dumps({"a4_hz": self.state.a4_hz, "enabled": self.state.enabled}, indent=2) + "\n",
+            json.dumps(
+                {"a4_hz": self.state.a4_hz, "enabled": self.state.enabled, "profile": self.state.profile},
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         tmp.replace(self.state_path)
@@ -103,6 +111,14 @@ class TrayController:
     def set_a4(self, hz: float) -> TrayState:
         with self._lock:
             self.state.a4_hz = clamp_a4(hz)
+            return self._emit()
+
+    def set_profile(self, profile: str) -> TrayState:
+        key = profile.strip().lower()
+        if key not in PROFILES:
+            raise ValueError(f"Unknown profile {profile!r}")
+        with self._lock:
+            self.state.profile = key
             return self._emit()
 
     def step(self, delta_hz: float) -> TrayState:
@@ -265,6 +281,22 @@ def run_tray_app(
         for p in PRESETS
     )
 
+    def make_profile_action(pid: str):
+        return lambda _icon, _item: controller.set_profile(pid)
+
+    def make_profile_checked(pid: str):
+        return lambda _item: controller.snapshot().profile == pid
+
+    profile_items = tuple(
+        pystray.MenuItem(
+            meta["label"],
+            make_profile_action(pid),
+            checked=make_profile_checked(pid),
+            radio=True,
+        )
+        for pid, meta in PROFILES.items()
+    )
+
     def do_quit(icon, _item) -> None:
         if hotkey_listener is not None:
             try:
@@ -286,8 +318,9 @@ def run_tray_app(
         pystray.MenuItem("Step +1 Hz (Ctrl+Alt+Up)", lambda _i, _it: controller.step(1.0)),
         pystray.MenuItem("Step -1 Hz (Ctrl+Alt+Down)", lambda _i, _it: controller.step(-1.0)),
         pystray.MenuItem("Presets", pystray.Menu(*preset_items)),
+        pystray.MenuItem("Performance / Resources", pystray.Menu(*profile_items)),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Open Web Studio", lambda _i, _it: controller.open_studio()),
+        pystray.MenuItem("Open Routing & Visualizer", lambda _i, _it: controller.open_studio()),
         pystray.MenuItem("Quit", do_quit),
     )
 

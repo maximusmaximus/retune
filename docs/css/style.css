@@ -733,6 +733,180 @@ kbd {
   color: var(--subtle);
   font-size: 13px;
 }
+
+/* Routing bar (IN -> ENGINE -> OUT) */
+.routing-bar {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .routing-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .route-arrow { display: none; }
+}
+.route-node {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.route-node.is-in { border-left: 3px solid var(--cyan); }
+.route-node.is-out { border-left: 3px solid var(--accent); }
+.route-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.route-node select {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12.5px;
+}
+.meter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.meter-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: #0c0e13;
+  overflow: hidden;
+}
+.meter-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 70ms linear;
+}
+.meter-fill.in { background: var(--cyan); }
+.meter-fill.out { background: var(--accent); }
+.meter-db {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--subtle);
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.route-engine {
+  background: var(--accent-soft);
+  border: 1px solid rgba(240, 179, 84, 0.45);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  text-align: center;
+}
+.route-engine strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+}
+.route-engine span {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.route-arrow {
+  color: var(--subtle);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Downloads grid */
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.dl-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dl-card.is-featured {
+  border-color: rgba(240, 179, 84, 0.55);
+  background: linear-gradient(180deg, rgba(240, 179, 84, 0.06), var(--surface));
+}
+.dl-title { font-weight: 700; font-size: 15.5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dl-meta { font-size: 12.5px; color: var(--muted); flex: 1; }
+.dl-size { font-family: var(--font-mono); font-size: 11px; color: var(--subtle); }
+.dl-card .btn { justify-content: center; width: 100%; }
+
+/* Resource controls */
+.profile-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.profile-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.resource-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 900px) {
+  .resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .resource-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.resource-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.resource-item select, .resource-item input[type="range"] {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--ink);
+  accent-color: var(--accent);
+}
+.telemetry-pill.is-in strong { color: var(--cyan); }
+.badge.is-live { border-color: var(--ok); color: var(--ok); }
 .footer-inner {
   display: flex;
   align-items: center;

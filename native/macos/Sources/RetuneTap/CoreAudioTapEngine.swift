@@ -12,22 +12,105 @@ enum CoreAudioTapError: Error, CustomStringConvertible {
     }
 }
 
+struct AudioDeviceSummary {
+    let id: AudioDeviceID
+    let uid: String
+    let name: String
+    let sampleRate: Double
+    let inputChannels: Int
+    let outputChannels: Int
+}
+
 /// Live macOS 14.2+ system-wide CoreAudio Process Tap engine (zero virtual driver).
 /// Captures global stereo output excluding our own PID, mutes the dry duplicate,
-/// shifts pitch via `StereoPitchShifter`, and writes straight to the active hardware output.
+/// shifts pitch via `StereoPitchShifter`, and writes straight to the selected/default hardware output.
 @available(macOS 14.2, *)
 final class CoreAudioTapEngine {
     let shifter: StereoPitchShifter
+    let preferredOutputQuery: String?
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var ioProcID: AudioDeviceIOProcID?
     private let ioQueue = DispatchQueue(label: "io.openretune.tap.io", qos: .userInteractive)
     private var defaultDeviceListener: AudioObjectPropertyListenerBlock?
     private var running = false
+    private(set) var activeOutputName: String = "Default Output"
 
-    init(a4Hz: Double, mode: ShiftMode) {
-        let rate = (try? Self.queryNominalSampleRate(Self.defaultOutputDeviceID())) ?? 48000.0
-        self.shifter = StereoPitchShifter(sampleRate: rate, ratio: a4Hz / 440.0, mode: mode, enabled: true)
+    init(a4Hz: Double, mode: ShiftMode, fftSize: Int = 2048, outputDeviceQuery: String? = nil) {
+        self.preferredOutputQuery = outputDeviceQuery
+        let targetDev = (try? Self.resolveOutputDevice(query: outputDeviceQuery)) ?? (try? Self.defaultOutputDeviceID()) ?? AudioDeviceID(kAudioObjectUnknown)
+        let rate = targetDev != kAudioObjectUnknown ? ((try? Self.queryNominalSampleRate(targetDev)) ?? 48000.0) : 48000.0
+        self.shifter = StereoPitchShifter(sampleRate: rate, ratio: a4Hz / 440.0, mode: mode, enabled: true, fftSize: fftSize)
+    }
+
+    static func queryDeviceName(_ devID: AudioDeviceID) -> String {
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioObjectPropertyName,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var nameRef: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        let st = withUnsafeMutablePointer(to: &nameRef) { ptr in
+            AudioObjectGetPropertyData(devID, &addr, 0, nil, &size, ptr)
+        }
+        return (st == noErr ? nameRef?.takeRetainedValue() as String? : nil) ?? "Device \(devID)"
+    }
+
+    static func queryChannelCount(_ devID: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: scope,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(devID, &addr, 0, nil, &size) == noErr, size > 0 else { return 0 }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        guard AudioObjectGetPropertyData(devID, &addr, 0, nil, &size, raw) == noErr else { return 0 }
+        let list = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
+        return list.reduce(0) { $0 + Int($1.mNumberChannels) }
+    }
+
+    static func listAudioDevices() -> [AudioDeviceSummary] {
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size) == noErr else {
+            return []
+        }
+        let count = Int(size) / MemoryLayout<AudioDeviceID>.size
+        var ids = [AudioDeviceID](repeating: 0, count: count)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &ids) == noErr else {
+            return []
+        }
+        return ids.map { id in
+            AudioDeviceSummary(
+                id: id,
+                uid: (try? queryDeviceUID(id)) ?? "",
+                name: queryDeviceName(id),
+                sampleRate: (try? queryNominalSampleRate(id)) ?? 0,
+                inputChannels: queryChannelCount(id, scope: kAudioDevicePropertyScopeInput),
+                outputChannels: queryChannelCount(id, scope: kAudioDevicePropertyScopeOutput)
+            )
+        }
+    }
+
+    static func resolveOutputDevice(query: String?) throws -> AudioDeviceID {
+        guard let q = query?.trimmingCharacters(in: .whitespaces), !q.isEmpty else {
+            return try defaultOutputDeviceID()
+        }
+        let lower = q.lowercased()
+        let matches = listAudioDevices().filter {
+            $0.outputChannels > 0 && ($0.name.lowercased().contains(lower) || $0.uid.lowercased() == lower)
+        }
+        guard let found = matches.first else {
+            throw CoreAudioTapError.osStatus("Output device '\(q)' not found", kAudioHardwareBadDeviceError)
+        }
+        return found.id
     }
 
     static func defaultOutputDeviceID() throws -> AudioDeviceID {
@@ -95,8 +178,9 @@ final class CoreAudioTapEngine {
 
     func start() throws {
         stop()
-        let outDev = try Self.defaultOutputDeviceID()
+        let outDev = try Self.resolveOutputDevice(query: preferredOutputQuery)
         let outUID = try Self.queryDeviceUID(outDev)
+        activeOutputName = Self.queryDeviceName(outDev)
         let excluded = Self.translateSelfProcessObject()
 
         // Exclude our own PID so retuned output never feeds back into the tap.

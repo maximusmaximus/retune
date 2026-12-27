@@ -5,6 +5,30 @@ enum ShiftMode: String {
     case grain
 }
 
+enum ResourceProfile: String {
+    case eco
+    case balanced
+    case studio
+    case max
+
+    var defaultFftSize: Int {
+        switch self {
+        case .eco: return 1024
+        case .balanced: return 2048
+        case .studio: return 4096
+        case .max: return 8192
+        }
+    }
+}
+
+struct DualMeterSnapshot {
+    let inHz: Double
+    let outHz: Double
+    let inDb: Double
+    let outDb: Double
+    let deltaCents: Double?
+}
+
 @inline(__always)
 private func wrapPhase(_ rad: Double) -> Double {
     let twoPi = 2.0 * Double.pi
@@ -179,6 +203,15 @@ final class StereoPitchShifter {
     private var _enabled: Bool
     private var mix: Double
 
+    // Lock-free-friendly telemetry capture buffers for dual IN/OUT frequency readout.
+    private let meterLen = 4096
+    private var meterIn: [Float]
+    private var meterOut: [Float]
+    private var meterIdx = 0
+    private var inRmsSqSum: Double = 0
+    private var outRmsSqSum: Double = 0
+    private var rmsCount = 0
+
     init(
         sampleRate: Double,
         ratio: Double = 432.0 / 440.0,
@@ -195,6 +228,8 @@ final class StereoPitchShifter {
         self._enabled = enabled
         self.mix = enabled ? 1.0 : 0.0
         self.crossfadeSamples = max(64, Int((sampleRate * crossfadeMs * 0.001).rounded()))
+        self.meterIn = [Float](repeating: 0, count: 4096)
+        self.meterOut = [Float](repeating: 0, count: 4096)
 
         let bins = (fftSize >> 1) + 1
         var w = [Double](repeating: 0, count: fftSize)
@@ -317,7 +352,34 @@ final class StereoPitchShifter {
         let gainDry = cos(mix * Double.pi * 0.5)
         let outL = processSample(channel: 0, input: left, ratio: r, gainDry: gainDry, gainWet: gainWet)
         let outR = processSample(channel: 1, input: right, ratio: r, gainDry: gainDry, gainWet: gainWet)
+        let monoIn = 0.5 * (left + right)
+        let monoOut = 0.5 * (outL + outR)
+        meterIn[meterIdx] = monoIn
+        meterOut[meterIdx] = monoOut
+        meterIdx = (meterIdx + 1) & (meterLen - 1)
+        inRmsSqSum += Double(monoIn * monoIn)
+        outRmsSqSum += Double(monoOut * monoOut)
+        rmsCount += 1
         return (outL, outR)
+    }
+
+    func snapshotDualMeters() -> DualMeterSnapshot {
+        var inCopy = [Float](repeating: 0, count: meterLen)
+        var outCopy = [Float](repeating: 0, count: meterLen)
+        let head = meterIdx
+        for i in 0..<meterLen {
+            let idx = (head + i) & (meterLen - 1)
+            inCopy[i] = meterIn[idx]
+            outCopy[i] = meterOut[idx]
+        }
+        let n = max(1, rmsCount)
+        let inDb = 20.0 * log10(max(sqrt(inRmsSqSum / Double(n)), 1e-6))
+        let outDb = 20.0 * log10(max(sqrt(outRmsSqSum / Double(n)), 1e-6))
+        inRmsSqSum = 0; outRmsSqSum = 0; rmsCount = 0
+        let inHz = estimatePeakHz(inCopy, sampleRate: sampleRate, minHz: 30, maxHz: 8000)
+        let outHz = estimatePeakHz(outCopy, sampleRate: sampleRate, minHz: 30, maxHz: 8000)
+        let delta = (inHz > 30 && outHz > 30) ? 1200.0 * log2(outHz / inHz) : nil
+        return DualMeterSnapshot(inHz: inHz, outHz: outHz, inDb: inDb, outDb: outDb, deltaCents: delta)
     }
 }
 

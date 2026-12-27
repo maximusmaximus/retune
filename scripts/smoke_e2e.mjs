@@ -220,12 +220,34 @@ async function run() {
     assert.match(c4Text, /^C4 = /);
     await client.eval(`document.getElementById("anchorA4Btn").click()`);
 
-    // Exercise Settings panel, OS tabs, Fullscreen toggle, and ABX guess scoring.
+    // Exercise Routing controls, Visualizer modes (Overlay/Split/Delta), Resource profiles & APK download link.
+    const apkHref = await client.eval(`document.querySelector('a[data-asset="retune-android.apk"]')?.getAttribute("href") || ""`);
+    assert.match(apkHref, /retune-android\.apk$/);
+
+    await client.eval(`document.querySelector('.view-btn[data-view="split"]').click()`);
+    assert.equal(await client.eval(`document.querySelector('.view-btn[data-view="split"]').classList.contains("is-active")`), true);
+    await client.eval(`document.querySelector('.view-btn[data-view="delta"]').click()`);
+    assert.equal(await client.eval(`document.querySelector('.view-btn[data-view="delta"]').classList.contains("is-active")`), true);
+    await client.eval(`document.querySelector('.view-btn[data-view="overlay"]').click()`);
+
+    await client.eval(`document.querySelector('.profile-btn[data-profile="studio"]').click()`);
+    assert.equal(await client.eval(`document.getElementById("resFftSelect").value`), "8192");
+    assert.match(await client.eval(`document.getElementById("routeEngineMeta").textContent`), /FFT 8192/);
+    await client.eval(`document.querySelector('.profile-btn[data-profile="eco"]').click()`);
+    assert.equal(await client.eval(`document.getElementById("resFftSelect").value`), "1024");
+    await client.eval(`document.querySelector('.profile-btn[data-profile="balanced"]').click()`);
+
+    const routeCount = await client.eval(`document.getElementById("routeInputSelect")?.options.length || 0`);
+    assert.ok(routeCount >= 3, `expected >= 3 routing input options, got ${routeCount}`);
+
+    // Exercise Settings panel, OS tabs (incl. Android), Fullscreen toggle, and ABX guess scoring.
     await client.eval(`document.getElementById("settingsBtn").click()`);
     assert.equal(await client.eval(`document.getElementById("settingsPanel").hidden`), false);
 
     await client.eval(`document.querySelector('.os-tab[data-os="linux"]').click()`);
     assert.equal(await client.eval(`document.querySelector('.os-panel[data-os="linux"]').hidden`), false);
+    await client.eval(`document.querySelector('.os-tab[data-os="android"]').click()`);
+    assert.equal(await client.eval(`document.querySelector('.os-panel[data-os="android"]').hidden`), false);
 
     await client.eval(`document.getElementById("abxGuessA").click()`);
     assert.equal(await client.eval(`document.getElementById("abxScore").textContent.endsWith("/ 1")`), true);
