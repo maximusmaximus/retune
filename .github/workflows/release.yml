@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build Python wheel and sdist
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --outdir dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: dist/*
+
+  build-macos-tap:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build macOS CoreAudio Process Tap binary
+        working-directory: native/macos
+        run: |
+          swift build -c release
+          .build/release/retune-tap --a4 432 --mode vocoder --self-test
+      - name: Package macOS release bundle
+        run: |
+          mkdir -p bundle/retune-macos/web-studio
+          cp native/macos/.build/release/retune-tap bundle/retune-macos/
+          cp native/macos/Info.plist bundle/retune-macos/
+          cp README.md LICENSE bundle/retune-macos/
+          cp -r docs/* bundle/retune-macos/web-studio/
+          tar -czf retune-macos-arm64.tar.gz -C bundle retune-macos
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-bundle
+          path: retune-macos-arm64.tar.gz
+
+  build-windows-bundle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Package Windows release bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path bundle\retune-windows\web-studio, bundle\retune-windows\scripts | Out-Null
+          Copy-Item README.md, LICENSE, pyproject.toml bundle\retune-windows\
+          Copy-Item scripts\build_windows.ps1 bundle\retune-windows\scripts\
+          Copy-Item -Recurse docs\* bundle\retune-windows\web-studio\
+          Copy-Item -Recurse src bundle\retune-windows\src
+          Compress-Archive -Path bundle\retune-windows -DestinationPath retune-windows-x64.zip -Force
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-bundle
+          path: retune-windows-x64.zip
+
+  build-linux-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package Linux release bundle
+        run: |
+          mkdir -p bundle/retune-linux/web-studio bundle/retune-linux/native/linux
+          cp README.md LICENSE pyproject.toml bundle/retune-linux/
+          cp native/linux/install-pipewire.sh bundle/retune-linux/native/linux/
+          cp -r src bundle/retune-linux/src
+          cp -r docs/* bundle/retune-linux/web-studio/
+          tar -czf retune-linux-x64.tar.gz -C bundle retune-linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-bundle
+          path: retune-linux-x64.tar.gz
+
+  publish:
+    needs: [build-python, build-macos-tap, build-windows-bundle, build-linux-bundle]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256 checksums
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: release-assets/*
+          generate_release_notes: true

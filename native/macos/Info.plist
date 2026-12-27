@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>retune-tap</string>
+  <key>CFBundleIdentifier</key>
+  <string>io.openretune.tap</string>
+  <key>CFBundleVersion</key>
+  <string>1.0.0</string>
+  <key>CFBundleShortVersionString</key>
+  <string>1.0.0</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>retune captures system audio solely in memory to shift its tuning live (e.g. 432 Hz) with tempo unchanged. Nothing is recorded or sent over the network.</string>
+</dict>
+</plist>

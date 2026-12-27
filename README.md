@@ -40,6 +40,8 @@ Requires Python 3.9+ and `numpy` (no `ffmpeg` required for WAV processing):
 ```bash
 pip install -e .              # Core CLI, DSP engine, offline WAV/batch, doctor, setup
 pip install -e ".[live,dev]"  # Optional real-time PortAudio streaming (sounddevice) + pytest
+pip install -e ".[tray]"      # System-tray badge icon + global hotkeys (Ctrl+Alt+R / Up / Down)
+pip install -e ".[all]"       # Everything combined
 ```
 
 Common commands:
@@ -51,6 +53,7 @@ retune info --c4 256 --json                 # Scientific pitch in JSON
 retune retune-wav in.wav out.wav --a4 432   # Lossless 24-bit WAV retune (tempo unchanged)
 retune batch ./in_wavs ./out_wavs --a4 432  # Batch-retune a whole folder
 retune measure out.wav --expected-hz 432    # Verify output peak Hz and cents error
+retune tray --a4 432 --with-audio           # System-tray icon + global hotkeys
 retune doctor                               # Inspect your OS audio stack (non-destructive)
 retune serve --open                         # Run the interactive Web Studio locally
 ```
@@ -70,11 +73,13 @@ pactl set-default-sink effect_input.retune
 ```
 Hot-plugged USB/Bluetooth headphones follow automatically. Remove everything with `retune uninstall`.
 
-### macOS (14.2+ CoreAudio Process Tap & BlackHole fallback)
+### macOS (14.2+ live CoreAudio Process Tap & BlackHole fallback)
 ```bash
 retune setup --os macos --a4 432
-# Companion Swift scaffold for macOS 14.2+ (zero virtual driver):
+# Build and run the live zero-driver CoreAudio Process Tap (excludes self PID, follows output changes):
 cd native/macos && swift build -c release
+.build/release/retune-tap --a4 432 --mode vocoder --self-test
+.build/release/retune-tap --a4 432 --mode vocoder
 ```
 On macOS 12–14.1, install BlackHole 2ch (`brew install blackhole-2ch`) and run `retune live --a4 432`.
 

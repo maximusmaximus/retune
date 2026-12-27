@@ -13,13 +13,13 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
 
@@ -43,7 +43,11 @@ jobs:
   swift-check:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Build macOS CoreAudio Tap companion scaffold
+      - uses: actions/checkout@v7
+      - name: Build and self-test macOS CoreAudio Process Tap engine
         working-directory: native/macos
-        run: swift build -c release && .build/release/retune-tap --a4 432 --dry-run
+        run: |
+          swift build -c release
+          .build/release/retune-tap --a4 432 --dry-run
+          .build/release/retune-tap --a4 432 --mode vocoder --self-test
+          .build/release/retune-tap --a4 432 --mode grain --self-test

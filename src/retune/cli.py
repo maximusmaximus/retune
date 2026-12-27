@@ -17,6 +17,7 @@ from .dsp import measure_peak_frequency, retune_array
 from .live import list_audio_devices, run_live_stream
 from .platform import detect_os, run_doctor, run_setup, run_uninstall
 from .presets import PRESETS, get_preset
+from .tray import run_tray_app
 from .tuning import cents_between, format_cents, format_hz, make_tuning_spec, octave_markers
 from .wav_io import read_wav, write_wav
 
@@ -265,6 +266,15 @@ def _find_docs_dir() -> Path:
     raise SystemExit("Could not locate docs/ web studio directory.")
 
 
+def _cmd_tray(args: argparse.Namespace) -> int:
+    spec = _resolve_tuning(args)
+    return run_tray_app(
+        a4_hz=spec.target_a4_hz,
+        enable_hotkeys=not args.no_hotkeys,
+        with_audio=args.with_audio,
+    )
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     docs = _find_docs_dir()
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(docs))
@@ -370,6 +380,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_un.add_argument("--state-dir", default=None)
     p_un.add_argument("--json", action="store_true")
     p_un.set_defaults(func=_cmd_uninstall)
+
+    p_tray = sub.add_parser("tray", help="Launch desktop system-tray icon with global hotkeys (Ctrl+Alt+R / Up / Down).")
+    _add_tuning_args(p_tray)
+    p_tray.add_argument("--no-hotkeys", action="store_true", help="Disable global hotkeys")
+    p_tray.add_argument("--with-audio", action="store_true", help="Start live sounddevice stream alongside tray icon")
+    p_tray.set_defaults(func=_cmd_tray)
 
     p_serve = sub.add_parser("serve", help="Run the interactive local Web Studio (docs/).")
     p_serve.add_argument("--host", default="127.0.0.1")
