@@ -112,6 +112,7 @@
               <span class="telemetry-pill is-in"><strong id="inPeakReadout">IN — Hz</strong></span>
               <span class="telemetry-pill"><strong id="outPeakReadout">OUT — Hz</strong></span>
               <span id="deltaReadout" class="telemetry-pill">Δ —</span>
+              <span id="renderBackendBadge" class="telemetry-pill">CPU 2D</span>
               <span class="telemetry-pill" hidden><strong id="specBadge">A4 = 432 Hz</strong></span>
             </div>
           </div>
@@ -253,9 +254,9 @@
           <a class="btn primary" data-asset="retune-android.apk" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-android.apk">⬇ Download APK</a>
         </div>
         <div class="dl-card">
-          <div class="dl-title"><span>Windows 10/11</span><span class="dl-size">ZIP</span></div>
-          <div class="dl-meta">Zero-admin dynamic routing, tray icon + global hotkeys, local Web Studio with <code>retune app</code> &amp; PowerShell bootstrapper.</div>
-          <a class="btn" data-asset="retune-windows-x64.zip" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-windows-x64.zip">⬇ Windows x64</a>
+          <div class="dl-title"><span>Windows EXE</span><span class="dl-size">EXE</span></div>
+          <div class="dl-meta">Single-file standalone executable with embedded Web Studio &amp; CLI — zero Python install needed.</div>
+          <a class="btn" data-asset="retune-windows-x64.exe" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-windows-x64.exe">⬇ Windows EXE</a>
         </div>
         <div class="dl-card">
           <div class="dl-title"><span>macOS 14.2+</span><span class="dl-size">TAR.GZ</span></div>
@@ -263,13 +264,13 @@
           <a class="btn" data-asset="retune-macos-arm64.tar.gz" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-macos-arm64.tar.gz">⬇ macOS ARM64</a>
         </div>
         <div class="dl-card">
-          <div class="dl-title"><span>Linux</span><span class="dl-size">TAR.GZ</span></div>
-          <div class="dl-meta">Reversible user-space PipeWire <code>filter-chain</code> installer (no root), CLI, tray app &amp; local Web Studio.</div>
-          <a class="btn" data-asset="retune-linux-x64.tar.gz" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-linux-x64.tar.gz">⬇ Linux x64</a>
+          <div class="dl-title"><span>Linux AppImage</span><span class="dl-size">APPIMAGE</span></div>
+          <div class="dl-meta">Portable standalone AppImage with embedded Web Studio &amp; CLI (<code>chmod +x</code> and run on any distro).</div>
+          <a class="btn" data-asset="retune-x86_64.AppImage" href="https://github.com/maximusmaximus/retune/releases/latest/download/retune-x86_64.AppImage">⬇ Linux AppImage</a>
         </div>
         <div class="dl-card">
-          <div class="dl-title"><span>Python CLI / Checksums</span><span class="dl-size">WHL</span></div>
-          <div class="dl-meta">Cross-platform Python package (<code>retune-audio</code>) plus SHA-256 verification file for every release asset.</div>
+          <div class="dl-title"><span>Checksums &amp; Source</span><span class="dl-size">SHA256</span></div>
+          <div class="dl-meta">SHA-256 checksums for every artifact plus ZIP/TAR bundles &amp; Python wheel on the Releases page.</div>
           <a class="btn" data-asset="SHA256SUMS.txt" href="https://github.com/maximusmaximus/retune/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
         </div>
       </div>

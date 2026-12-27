@@ -3,6 +3,16 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val ksPath: String? = System.getenv("RETUNE_KEYSTORE_PATH")
+val ksPassword: String? = System.getenv("RETUNE_KEYSTORE_PASSWORD")
+val keyAliasVal: String? = System.getenv("RETUNE_KEY_ALIAS")
+val keyPasswordVal: String? = System.getenv("RETUNE_KEY_PASSWORD")
+val hasReleaseSigning = !ksPath.isNullOrBlank() &&
+    file(ksPath).exists() &&
+    !ksPassword.isNullOrBlank() &&
+    !keyAliasVal.isNullOrBlank() &&
+    !keyPasswordVal.isNullOrBlank()
+
 android {
     namespace = "io.openretune.app"
     compileSdk = 35
@@ -11,8 +21,19 @@ android {
         applicationId = "io.openretune.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(ksPath!!)
+                storePassword = ksPassword
+                keyAlias = keyAliasVal
+                keyPassword = keyPasswordVal
+            }
+        }
     }
 
     buildTypes {
@@ -21,6 +42,9 @@ android {
         }
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

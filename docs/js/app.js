@@ -832,12 +832,16 @@ function loop(nowMs = 0) {
       markerNote: state.markerNote,
       scale: state.scale,
       viewMode: state.viewMode,
+      gpuMode: state.gpuMode,
       enabled: state.enabled,
       showPeakHold: state.showPeakHold,
       showGhost: state.showGhost,
       dprCap: state.dprCap,
       decayRate: state.memoryMb >= 512 ? 0.08 : 0.18,
     });
+
+    const rbEl = $("renderBackendBadge");
+    if (rbEl && info.backend) rbEl.textContent = info.backend;
 
     $("inPeakReadout").textContent = info.dryPeak ? `IN ${formatHz(info.dryPeak.hz)} Hz` : "IN — Hz";
     $("outPeakReadout").textContent = info.peak ? `OUT ${formatHz(info.peak.hz)} Hz` : "OUT — Hz";

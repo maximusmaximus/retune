@@ -305,6 +305,12 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
 
 
 def _find_docs_dir() -> Path:
+    # Support PyInstaller frozen single-file EXE / AppImage binaries cleanly.
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "docs"
+        if (bundled / "index.html").is_file():
+            return bundled
     here = Path(__file__).resolve()
     for parent in here.parents:
         candidate = parent / "docs"

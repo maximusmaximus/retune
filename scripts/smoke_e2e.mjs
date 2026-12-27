@@ -220,9 +220,15 @@ async function run() {
     assert.match(c4Text, /^C4 = /);
     await client.eval(`document.getElementById("anchorA4Btn").click()`);
 
-    // Exercise Routing controls, Visualizer modes (Overlay/Split/Delta), Resource profiles & APK download link.
+    // Exercise Routing controls, Visualizer modes (Overlay/Split/Delta), Resource profiles & Download Center links.
     const apkHref = await client.eval(`document.querySelector('a[data-asset="retune-android.apk"]')?.getAttribute("href") || ""`);
+    const exeHref = await client.eval(`document.querySelector('a[data-asset="retune-windows-x64.exe"]')?.getAttribute("href") || ""`);
+    const appImageHref = await client.eval(`document.querySelector('a[data-asset="retune-x86_64.AppImage"]')?.getAttribute("href") || ""`);
     assert.match(apkHref, /retune-android\.apk$/);
+    assert.match(exeHref, /retune-windows-x64\.exe$/);
+    assert.match(appImageHref, /retune-x86_64\.AppImage$/);
+    const hasBackendBadge = await client.eval(`Boolean(document.getElementById("renderBackendBadge"))`);
+    assert.equal(hasBackendBadge, true);
 
     await client.eval(`document.querySelector('.view-btn[data-view="split"]').click()`);
     assert.equal(await client.eval(`document.querySelector('.view-btn[data-view="split"]').classList.contains("is-active")`), true);
