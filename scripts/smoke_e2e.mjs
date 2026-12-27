@@ -170,7 +170,14 @@ async function run() {
     });
 
     await client.send("Page.navigate", { url });
-    await new Promise((r) => setTimeout(r, 900));
+
+    // Wait up to 10s for ES module bootstrap to populate presets (prevents slow-VM race).
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const count = await client.eval(`document.querySelectorAll(".preset-chip").length`).catch(() => 0);
+      if (count >= 8) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
 
     // Check title, core initial state, and no control clipping inside dial panel.
     const initial = await client.eval(`({
